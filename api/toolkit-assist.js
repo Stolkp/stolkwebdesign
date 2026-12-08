@@ -12,6 +12,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY
 
+import { isStaff } from '../lib/staff.js';
 export const config = { runtime: 'edge' };
 
 const ANTHROPIC = 'https://api.anthropic.com/v1/messages';
@@ -54,6 +55,7 @@ export default async function handler(req) {
     headers: { apikey: ANON, Authorization: `Bearer ${token}` },
   });
   if (!wie.ok) return new Response('Sessie ongeldig of verlopen', { status: 401 });
+  if (!(await isStaff(token))) return new Response('Geen toegang', { status: 403 });
 
   let vraag = '';
   try { vraag = String((await req.json()).vraag || '').trim().slice(0, 2000); } catch { /* leeg */ }

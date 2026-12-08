@@ -6,6 +6,7 @@
 // Body: { request_id: "<uuid>" }
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (verplicht); RESEND_API_KEY + RESEND_FROM (optioneel)
 
+import { isStaff } from '../lib/staff.js';
 import { createClient } from '@supabase/supabase-js';
 
 export const config = { runtime: 'edge' };
@@ -105,6 +106,7 @@ export default async function handler(req) {
   });
   const { data: { user }, error: authErr } = await userClient.auth.getUser();
   if (authErr || !user) return json({ error: 'Niet geautoriseerd.' }, 401);
+  if (!(await isStaff(token))) return json({ error: 'Geen toegang.' }, 403);
 
   const body = await req.json().catch(() => ({}));
   const { request_id } = body;

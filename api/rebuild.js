@@ -3,6 +3,7 @@
 // bijvoorbeeld om een zojuist gepubliceerde/geplande blogpost meteen live te zetten vanuit /admin.
 // JWT-beveiligd (ingelogde admin). Edge-runtime zodat het niet meetelt voor de Hobby-limiet van
 // 12 serverless functions. Vereist env VERCEL_DEPLOY_HOOK_URL.
+import { isStaff } from '../lib/staff.js';
 export const config = { runtime: 'edge' };
 
 function json(obj, status = 200) {
@@ -24,6 +25,7 @@ export default async function handler(req) {
     headers: { apikey: ANON, Authorization: 'Bearer ' + token },
   });
   if (!u.ok) return json({ error: 'Sessie ongeldig of verlopen' }, 401);
+  if (!(await isStaff(token))) return json({ error: 'Geen toegang' }, 403);
 
   const hook = process.env.VERCEL_DEPLOY_HOOK_URL;
   if (!hook) {

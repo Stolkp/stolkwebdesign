@@ -7,6 +7,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY
 
+import { isStaff } from '../lib/staff.js';
 import { createClient } from '@supabase/supabase-js';
 
 const ANTHROPIC = 'https://api.anthropic.com/v1/messages';
@@ -46,6 +47,7 @@ export default async function handler(req, res) {
   const authClient = createClient(SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
   const { data: userData, error: userErr } = await authClient.auth.getUser(token);
   if (userErr || !userData?.user) return res.status(401).json({ error: 'Sessie ongeldig of verlopen' });
+  if (!(await isStaff(token))) return res.status(403).json({ error: 'Geen toegang' });
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return res.status(500).json({ error: 'ANTHROPIC_API_KEY ontbreekt in de Vercel-env' });

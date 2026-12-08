@@ -14,6 +14,7 @@
 //      META_ACCESS_TOKEN, META_AD_ACCOUNT_ID (of META_AD_ACCOUNT_IDS, eerste wordt gebruikt)
 //      [optioneel later] GOOGLE_ADS_* voor de Google-koppeling
 
+import { isStaff } from '../lib/staff.js';
 import { createClient } from '@supabase/supabase-js';
 
 const GRAPH = 'https://graph.facebook.com/v19.0';
@@ -150,6 +151,7 @@ export default async function handler(req, res) {
     const authClient = createClient(SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
     const { data: userData, error: userErr } = await authClient.auth.getUser(bearer);
     if (userErr || !userData?.user) return res.status(401).json({ error: 'Sessie ongeldig of verlopen' });
+    if (!(await isStaff(bearer))) return res.status(403).json({ error: 'Geen toegang' });
   }
 
   const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);

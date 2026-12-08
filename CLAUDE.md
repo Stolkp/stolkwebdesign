@@ -85,7 +85,7 @@ Projecten/Stolkwebdesign/
 | `generate-campaign.js` | serverless, JWT | AI-voorstellen via Anthropic (claude-haiku-4-5): N campagne-posts óf carousel-beeld-prompts in merkstem |
 | `create-signature-request.js` | serverless, JWT | Ondertekenen: bevriest factuur/offerte (uit stolkwebdesign_invoices) of inline overeenkomst als snapshot, genereert token, geeft `/onderteken?token=…` terug; optioneel Resend-mail (RESEND_API_KEY, nu uit → kopieer-link) |
 | `sign-document.js` | serverless, PUBLIEK | Legt handtekening + server-side IP/UA vast op de sign_requests-rij (token; service-role intern). Validatie 409 al-getekend / 410 verlopen / ≤500KB data-URL |
-| `chat.js` | **Edge**, streaming | Chatbot-backend: Anthropic claude-haiku-4-5 met vaste systeemprompt (echte pakket-prijzen + modules + werkwijze + leadcapture-signaal `<<LEAD:{name,email}>>`). Anti-misbruik: IP-rate-limit + max 30 berichten/gesprek + 4KB-cap per bericht. Edge zodat hij niet meetelt voor de 12-serverless-functielimiet |
+| `chat.js` | **Edge**, streaming | Chatbot-backend: Anthropic claude-sonnet-4-6 met vaste systeemprompt (echte pakket-prijzen + modules + werkwijze + leadcapture-signaal `<<LEAD:{name,email}>>`). Anti-misbruik: IP-rate-limit + max 30 berichten/gesprek + 4KB-cap per bericht + **dagplafond** (sinds 08-12, zie "Beveiliging admin-routes en chat"). Edge zodat hij niet meetelt voor de 12-serverless-functielimiet |
 | `chat-lead.js` | **Edge** | Lead-capture chatbot: insert in stolkwebdesign_chat_leads (service-role) + Notion-melding naar Klantverzoeken. Honeypot (`company`-veld) + IP-rate-limit (4/uur) |
 | `lead.js` | serverless | **Lead-opvang** (contactform + advertentie-landingspagina + 2-staps mockup-intake): schrijft naar Supabase `stolkwebdesign_client_projects` (status `nieuwe_lead`) + **Telegram-seintje**. Sinds 10-07 stuurt óók de stap-2 mockup-intake (`mode:'details'`) een eigen Telegram-bericht (bedrijf/uitstraling/doel/USP/referenties), die kwam eerder alleen op de lead-kaart. Anti-spam honeypot/time-trap/rate-limit. **Vervangt de oude Notion-route** (zie Advertentie-funnel). **Speed-to-lead sinds 21-08:** na de insert gaat er direct een huisstijl-bevestigingsmail naar de lead via Resend (afzender peter@stolkwebdesign.nl, belofte "reactie binnen één werkdag"): vaste tekst met één AI-parafrase van het bericht ("Ik lees dat je …", claude-haiku, 3s-timeout, bedragen/budget verboden, valt terug op een generieke zin). Mailstatus staat als regel in het Telegram-seintje; een mail-fout breekt de lead nooit. Livetest 21-08: mail binnen ~2s na de insert in de inbox, parafrase klopte. **Let op dubbelmail:** automation-flow "Nieuwe lead opvolging" staat op paused; bij heractiveren eerst de welkomstmail-node eruit |
 | `sync-ads-metrics.js` | serverless + cron | CMS Advertenties-tab: haalt Meta-insights op (Graph API) → `stolkwebdesign_ads_metrics` + genereert actielijst t.o.v. drempels. Cron `0 7 * * *`. Google later (dev-token) |
@@ -382,7 +382,22 @@ Volledige beheer-UI bovenop de Fase 1-motor: vijf subschermen onder de Automatio
 Factuur/offerte/overeenkomst ter SES-ondertekening: admin Factuur/Offerte-toggle + "Verstuur ter ondertekening" + Ondertekenen-tab (statuslijst + overeenkomst-composer); publieke `/onderteken?token=…` (handtekenpad) → tabel `stolkwebdesign_sign_requests` + RPC `get_sign_request` + functions `create-signature-request` (JWT) / `sign-document` (public, server-side IP). Live geverifieerd. Bezorging = **kopieer-link** (Resend-mail uit; aanzetten = `RESEND_API_KEY` + afzenderdomein). Module-kaart /06 op `/modules`. **Bijvangst:** `stolkwebdesign_invoices`-tabel ontbrak nog in dit Supabase-project → alsnog aangemaakt (factuur-opslag faalde anders stil). Zie `docs/logs/2026-06-09/02-…`.
 
 ## Exit-intent chatbot (22-06)
-Brutalist zij-paneel i.p.v. chat-icoontje: `site/chat.js` (vanilla JS, 46% desktop / 100% mobiel, trigger via mouseleave desktop / 45s-inactief mobiel, 1×/sessie). Backend: **Edge** `api/chat.js` (Claude Haiku streaming, vaste systeemprompt met echte prijzen €1.250/€2.250/€3.500 + alle modules + leadcapture-signaal) + **Edge** `api/chat-lead.js` (Supabase `stolkwebdesign_chat_leads` + Notion Klantverzoeken-melding). Edge gekozen i.v.m. de Hobby 12-functielimiet. Ingeladen op index/over/modules/portfolio (niet contact). Playwright-verified beide schermen (`scripts/chat-smoke.mjs`). Zie `docs/logs/2026-06-22/01-…`.
+Brutalist zij-paneel i.p.v. chat-icoontje: `site/chat.js` (vanilla JS, 46% desktop / 100% mobiel, trigger via mouseleave desktop / 45s-inactief mobiel, 1×/sessie). Backend: **Edge** `api/chat.js` (Claude Sonnet 4.6 streaming, vaste systeemprompt met echte prijzen €1.250/€2.250/€3.500 + alle modules + leadcapture-signaal) + **Edge** `api/chat-lead.js` (Supabase `stolkwebdesign_chat_leads` + Notion Klantverzoeken-melding). Edge gekozen i.v.m. de Hobby 12-functielimiet. Ingeladen op index/over/modules/portfolio (niet contact). Playwright-verified beide schermen (`scripts/chat-smoke.mjs`). Zie `docs/logs/2026-06-22/01-…`.
+
+## Beveiliging admin-routes en chat (08-12-2026, veilig-live)
+
+- **Staff-controle:** het Supabase-project is gedeeld, dus een geldige sessie kan ook een klantaccount
+  van BZ Events, CoolCards of Bestsupport08 zijn. Elke route die met de service-sleutel werkt en een
+  JWT vraagt, roept daarom `isStaff(token)` uit `lib/staff.js` aan (rpc `is_staff` met de inlog van de
+  aanroeper, zelfde regel als de RLS). Twaalf routes hebben hem; een nieuwe admin-route krijgt hem
+  ook, direct na de 401-regel. `lib/` staat buiten `api/` vanwege de 12-functielimiet.
+  Toets: `node scripts/toets-staff-routes.mjs` (tegenproef met `--map` op oude code).
+- **Dagplafond chatbot:** tabel `stolkwebdesign_chat_verbruik` (één rij per UTC-dag, kosten in
+  dollarcent) + rpc `swd_chat_verbruik_bij` (alleen service_role), `migrations/chat_verbruik_init.sql`,
+  live 08-12. Standaard 300 cent per dag, instelbaar met env `CHAT_DAGCAP_CENT` (0 = chat uit).
+  Faalt open als de database onbereikbaar is; daarnaast 600 berichten per dag per instantie.
+  Prijzen staan in `PRIJS` in `api/chat.js`: wissel je van model, pas die mee aan.
+  Toets: `node scripts/toets-chat-plafond.mjs` (tegenproef met `--bestand`).
 
 ## Tweetalig NL/EN (04-06)
 EN-versie als 7 aparte `/en`-pagina's (`site/en/`, NL blijft standaard) met taalwissel NL/EN + hreflang op alle pagina's — live & geverifieerd op de Vercel-URL. Zie `docs/logs/2026-06-04/03-…`.

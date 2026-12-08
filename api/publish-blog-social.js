@@ -7,6 +7,7 @@
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, BLOTATO_API_KEY,
 //      BLOTATO_LINKEDIN_ACCOUNT_ID, BLOTATO_LINKEDIN_PAGE_ID (optioneel),
 //      BLOTATO_INSTAGRAM_ACCOUNT_ID, VERCEL_DEPLOY_HOOK_URL (optioneel)
+import { isStaff } from '../lib/staff.js';
 export const config = { runtime: 'edge' };
 
 const SITE_URL = 'https://www.stolkwebdesign.nl';
@@ -44,6 +45,7 @@ export default async function handler(req) {
   // Sessie verifiëren
   const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: ANON, Authorization: 'Bearer ' + token } });
   if (!u.ok) return json({ error: 'Sessie ongeldig of verlopen' }, 401);
+  if (!(await isStaff(token))) return json({ error: 'Geen toegang' }, 403);
 
   const body = await req.json().catch(() => ({}));
   const postId = body.postId;

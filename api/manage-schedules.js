@@ -5,6 +5,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, BLOTATO_API_KEY
 
+import { isStaff } from '../lib/staff.js';
 import { createClient } from '@supabase/supabase-js';
 
 const BLOTATO = 'https://backend.blotato.com/v2';
@@ -22,6 +23,7 @@ export default async function handler(req, res) {
   const authClient = createClient(SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
   const { data: userData, error: userErr } = await authClient.auth.getUser(token);
   if (userErr || !userData?.user) return res.status(401).json({ error: 'Sessie ongeldig of verlopen' });
+  if (!(await isStaff(token))) return res.status(403).json({ error: 'Geen toegang' });
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const action = body.action;

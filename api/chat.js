@@ -2,13 +2,18 @@
 // Streamt antwoorden van Claude voor de exit-intent chatbot op stolkwebdesign.nl.
 // Edge-runtime (telt niet mee voor de 12-serverless-functielimiet van Hobby) + native
 // streaming via ReadableStream. Geen auth: dit endpoint is publiek (chat-tool voor
-// site-bezoekers). Anti-misbruik: max-aantal berichten per call + IP-rate-limit.
+// site-bezoekers). Anti-misbruik: max-aantal berichten per call + IP-rate-limit, en sinds
+// 08-12-2026 een dagplafond in dollarcent dat over alle Edge-instanties heen geldt (tabel
+// stolkwebdesign_chat_verbruik, migratie migrations/chat_verbruik_init.sql). De limiet per
+// IP staat in het geheugen van één instantie en Vercel draait er meerdere naast elkaar; die
+// remt dus alleen een snelle herhaler af en is geen uitgavenplafond.
 //
 // Detectie van leadcapture gebeurt door Claude zelf: zodra het model naam + e-mail
 // heeft verzameld, eindigt het bericht met `<<LEAD:{"name":"...","email":"..."}>>`.
 // De frontend (site/chat.js) strippt dit signaal en post het door naar /api/chat-lead.
 //
-// Env: ANTHROPIC_API_KEY
+// Env: ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (voor het dagplafond),
+//      optioneel CHAT_DAGCAP_CENT (standaard 300; op 0 zetten weigert alles, handig om te toetsen).
 
 export const config = { runtime: 'edge' };
 
@@ -18,6 +23,15 @@ const MAX_MESSAGES = 30;            // gesprek-cap: geen oneindige histories
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 20;          // 20 berichten/min per IP
 const ipHits = new Map();           // best-effort binnen één isolate
+
+// Prijzen per miljoen tokens in dollarcent, Anthropic-lijstprijs voor claude-sonnet-4-6
+// ($3 in, $15 uit; nagekeken 08-12-2026). Wissel je MODEL, wissel dit dan mee, anders telt
+// het plafond verkeerd. Dollarcent en geen eurocent: Anthropic factureert in dollars.
+const PRIJS = { in: 300, uit: 1500 };
+const DAGCAP_STANDAARD = 300;       // $3 per dag, gelijk aan de chatbot van Stolksupport
+const DAGCAP_ISOLATE = 600;         // tweede vangnet als de database onbereikbaar is
+let isolateDag = '';
+let isolateTeller = 0;
 
 const SYSTEM_PROMPT = `Je bent de AI-assistent van Stolkwebdesign, het webdesignbureau van Peter Stolk (Amsterdam).
 Beantwoord vragen kort, zakelijk maar warm. Altijd in het Nederlands. Geen marketing-clichés.
@@ -84,16 +98,76 @@ function isRateLimited(ip) {
   hits.push(now); ipHits.set(ip, hits); return false;
 }
 
+const vandaag = () => new Date().toISOString().slice(0, 10);
+
+function dagcapCent() {
+  const ruw = env('CHAT_DAGCAP_CENT');
+  const n = ruw === undefined || String(ruw).trim() === '' ? NaN : Number(ruw);
+  return Number.isFinite(n) && n >= 0 ? n : DAGCAP_STANDAARD;
+}
+
+const sbKlaar = () => Boolean(env('SUPABASE_URL') && env('SUPABASE_SERVICE_ROLE_KEY'));
+const sbKop = () => ({
+  apikey: env('SUPABASE_SERVICE_ROLE_KEY'),
+  Authorization: 'Bearer ' + env('SUPABASE_SERVICE_ROLE_KEY'),
+  'Content-Type': 'application/json',
+});
+
+// Is het dagbudget op? Faalt open: is de database onbereikbaar of de tabel er nog niet,
+// dan blijft de bot werken en houden DAGCAP_ISOLATE en de accountlimiet bij Anthropic de
+// schade beperkt. Een plafond van 0 weigert altijd, ook zonder database.
+async function dagcapGehaald() {
+  const cap = dagcapCent();
+  if (cap <= 0) return true;
+  if (!sbKlaar()) return false;
+  try {
+    const r = await fetch(
+      `${env('SUPABASE_URL')}/rest/v1/stolkwebdesign_chat_verbruik?dag=eq.${vandaag()}&select=kosten_cent`,
+      { headers: sbKop(), signal: AbortSignal.timeout(2000) },
+    );
+    if (!r.ok) return false;
+    const rijen = await r.json();
+    return Number(rijen?.[0]?.kosten_cent || 0) >= cap;
+  } catch { return false; }
+}
+
+const kostenCent = (u) => ((u.input_tokens || 0) * PRIJS.in + (u.output_tokens || 0) * PRIJS.uit) / 1e6;
+
+// Telt één antwoord op bij het dagverbruik. Faalt zacht: het antwoord aan de bezoeker is
+// dan al weg, en een schrijffout mag daar niets aan veranderen.
+async function bewaarVerbruik(u) {
+  if (!sbKlaar()) return;
+  try {
+    const r = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/swd_chat_verbruik_bij`, {
+      method: 'POST',
+      headers: sbKop(),
+      body: JSON.stringify({
+        p_tokens_in: u.input_tokens || 0,
+        p_tokens_uit: u.output_tokens || 0,
+        p_kosten_cent: Number(kostenCent(u).toFixed(3)),
+      }),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!r.ok) console.error('[chat] verbruik niet bewaard:', r.status);
+  } catch (e) { console.error('[chat] verbruik niet bewaard:', e?.message); }
+}
+
 function jsonError(msg, status = 400) {
   return new Response(JSON.stringify({ error: msg }), { status, headers: { 'content-type': 'application/json' } });
 }
 
-export default async function handler(req) {
+export default async function handler(req, ctx) {
   if (req.method !== 'POST') return jsonError('Method not allowed', 405);
   if (!env('ANTHROPIC_API_KEY')) return jsonError('Server niet geconfigureerd', 500);
 
   const ip = getIp(req);
-  if (isRateLimited(ip)) return jsonError('Te veel berichten — wacht even.', 429);
+  if (isRateLimited(ip)) return jsonError('Te veel berichten. Wacht even', 429);
+
+  if (isolateDag !== vandaag()) { isolateDag = vandaag(); isolateTeller = 0; }
+  if (isolateTeller >= DAGCAP_ISOLATE || (await dagcapGehaald())) {
+    return jsonError('De chat is voor vandaag even vol. Stel je vraag via stolkwebdesign.nl/contact', 429);
+  }
+  isolateTeller++;
 
   const body = await req.json().catch(() => ({}));
   const messages = Array.isArray(body.messages) ? body.messages : [];
@@ -140,6 +214,14 @@ export default async function handler(req) {
     return jsonError('AI-fout: ' + txt.slice(0, 200), 502);
   }
 
+  // Het verbruik wordt pas na de stream weggeschreven, dus na controller.close(). Op de
+  // Edge-runtime mag Vercel de isolate dan al opruimen en gaat die schrijfactie verloren
+  // (zo gemeten bij Stolksupport op 03-09-2026). Daarom krijgt waitUntil meteen een belofte
+  // die pas na het wegschrijven wordt afgerond. Zonder dit telt het dagplafond niets.
+  let verbruikKlaar;
+  const verbruikBewaard = new Promise((r) => { verbruikKlaar = r; });
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(verbruikBewaard);
+
   // Anthropic stuurt server-sent events (SSE). We parsen 'content_block_delta'
   // events en streamen alleen de tekst-deltas door naar de browser als platte
   // tekst (de frontend hoeft geen SSE-parser te bouwen).
@@ -149,6 +231,7 @@ export default async function handler(req) {
       const decoder = new TextDecoder();
       const encoder = new TextEncoder();
       let buf = '';
+      let verbruik = {};
       try {
         while (true) {
           const { done, value } = await reader.read();
@@ -164,14 +247,20 @@ export default async function handler(req) {
               const evt = JSON.parse(data);
               if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta' && evt.delta.text) {
                 controller.enqueue(encoder.encode(evt.delta.text));
+              } else if (evt.type === 'message_start' && evt.message?.usage) {
+                verbruik = { ...verbruik, ...evt.message.usage };
+              } else if (evt.type === 'message_delta' && evt.usage) {
+                verbruik = { ...verbruik, ...evt.usage };
               }
             } catch { /* negeer parse-fouten op individuele events */ }
           }
         }
       } catch (e) {
-        controller.enqueue(encoder.encode('\n\n[Verbinding viel weg — probeer opnieuw.]'));
+        controller.enqueue(encoder.encode('\n\n[De verbinding viel weg. Probeer het opnieuw.]'));
       } finally {
         controller.close();
+        await bewaarVerbruik(verbruik);
+        verbruikKlaar();
       }
     },
   });
