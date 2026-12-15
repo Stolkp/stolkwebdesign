@@ -905,7 +905,7 @@ footer { background: var(--black); color: var(--white); padding: 60px 48px 36px;
         Modules bekijken
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
       </a>
-      <a href="#" class="btn-ghost" data-cal-link="peter-stolk-9dkoig/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view"}'>
+      <a href="https://useful-kiwi-643.eu-west-1.convex.site" target="_blank" rel="noopener" class="btn-ghost">
         Plan een call →
       </a>
       <a href="/rekentool" class="btn-ghost">
@@ -1690,7 +1690,7 @@ footer { background: var(--black); color: var(--white); padding: 60px 48px 36px;
         Zet me op de wachtlijst
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </button>
-      <a href="#" class="btn-outline-white" data-cal-link="peter-stolk-9dkoig/30min" data-cal-namespace="30min" data-cal-config='{"layout":"month_view"}'>Plan eerst een call →</a>
+      <a href="https://useful-kiwi-643.eu-west-1.convex.site" target="_blank" rel="noopener" class="btn-outline-white">Plan eerst een call →</a>
     </div>
   </div>
 </section>
@@ -1730,7 +1730,7 @@ footer { background: var(--black); color: var(--white); padding: 60px 48px 36px;
     <div>
       <div class="footer-col-label font-mono">Contact</div>
       <ul class="footer-links">
-        <li><a href="/plan-gesprek" data-content-href="contact.cal_url">Plan een gesprek</a></li>
+        <li><a href="https://useful-kiwi-643.eu-west-1.convex.site" data-content-href="contact.cal_url">Plan een gesprek</a></li>
         <li><a href="https://wa.me/31650222228" data-content-href="contact.whatsapp_url">WhatsApp</a></li>
         <li><a href="mailto:info@stolkwebdesign.nl" data-content-href="contact.email_href" data-content="contact.email">info@stolkwebdesign.nl</a></li>
       </ul>
@@ -1830,13 +1830,6 @@ footer { background: var(--black); color: var(--white); padding: 60px 48px 36px;
     document.getElementById('nav-toggle').setAttribute('aria-expanded', open);
   });
 
-  // ── Cal.com popup ──
-  (function (C, A, L) { let p = function (a, ar) { a.q.push(ar); }; let d = C.document; C.Cal = C.Cal || function () { let cal = C.Cal; let ar = arguments; if (!cal.loaded) { cal.ns = {}; cal.q = cal.q || []; d.head.appendChild(d.createElement("script")).src = A; cal.loaded = true; } if (ar[0] === L) { const api = function () { p(api, arguments); }; const namespace = ar[1]; api.q = api.q || []; if(typeof namespace === "string"){cal.ns[namespace] = cal.ns[namespace] || api;p(cal.ns[namespace], ar);p(cal, ["initNamespace", namespace]);} else p(cal, ar); return;} p(cal, ar); }; })(window, "https://app.cal.com/embed/embed.js", "init");
-  Cal("init", "30min", {origin:"https://cal.com"});
-  Cal.ns["30min"]("ui", {"hideEventTypeDetails":false,"layout":"month_view"});
-  document.querySelectorAll('[data-cal-link]').forEach(el => {
-    el.addEventListener('click', e => e.preventDefault());
-  });
 
   // ── Module check toggle UI ──
   document.querySelectorAll('.module-check input').forEach(cb => {

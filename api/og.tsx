@@ -117,7 +117,7 @@ function SlideCta({ slug }) {
           Stolkwebdesign<span style={{ color: COLORS.black }}>®</span>
         </div>
         <div style={{ fontFamily: 'Space Grotesk', fontSize: 18, color: 'rgba(255,255,255,0.8)' }}>
-          Plan een gesprek · cal.com/peter-stolk
+          Plan een gesprek · stolkwebdesign.nl/contact
         </div>
       </div>
     </div>

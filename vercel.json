@@ -21,6 +21,10 @@
     { "path": "/api/poll-notion", "schedule": "0 8 * * *" },
     { "path": "/api/sync-ads-metrics", "schedule": "0 7 * * *" }
   ],
+  "redirects": [
+    { "source": "/plan-gesprek", "destination": "https://useful-kiwi-643.eu-west-1.convex.site", "permanent": false },
+    { "source": "/plan-gesprek.html", "destination": "https://useful-kiwi-643.eu-west-1.convex.site", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/admin",
