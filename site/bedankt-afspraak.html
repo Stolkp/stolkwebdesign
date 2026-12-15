@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Afspraak bevestigd — Stolkwebdesign</title>
+<title>Afspraak bevestigd | Stolkwebdesign</title>
 <meta name="robots" content="noindex,follow">
 
 <!-- Cookie consent + Consent Mode v2 (default-denied in cc-init.js, vóór GA) -->
@@ -37,7 +37,7 @@ h1 { font-family:'Archivo Black',sans-serif; font-size:clamp(34px,6vw,60px); tex
 h1 .red { color:var(--red); }
 .lead { font-size:17px; color:rgba(255,255,255,.65); line-height:1.7; margin:24px auto 14px; max-width:480px; }
 .steps { list-style:none; text-align:left; max-width:440px; margin:28px auto 36px; display:flex; flex-direction:column; gap:14px; }
-.steps li { display:flex; gap:12px; align-items:flex-start; font-size:15px; color:rgba(255,255,255,.85); }
+.steps li { display:flex; gap:12px; align-items:flex-start; font-size:16px; color:rgba(255,255,255,.85); }
 .steps .n { color:var(--red); font-family:'Archivo Black',sans-serif; flex-shrink:0; }
 .actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
 .btn { font-family:'Archivo Black',sans-serif; font-size:13px; text-transform:uppercase; letter-spacing:.04em; padding:14px 24px; text-decoration:none; border:2px solid var(--white); color:var(--white); transition:background .15s,color .15s; }
@@ -60,9 +60,9 @@ footer a { color:rgba(255,255,255,.45); text-decoration:none; }
     <h1>Tot snel!<br>Je gesprek <span class="red">staat.</span></h1>
     <p class="lead">Bedankt voor je boeking. Je ontvangt een bevestiging met de afspraakdetails in je mailbox.</p>
     <ul class="steps">
-      <li><span class="n">01</span> Check je mail voor de bevestiging + agenda-uitnodiging.</li>
-      <li><span class="n">02</span> Heb je al een website? Houd de link bij de hand — handig voor het gesprek.</li>
-      <li><span class="n">03</span> We bespreken je plan in 20 minuten. Geen verplichtingen.</li>
+      <li><span class="n">01</span> Check je mail voor de bevestiging en de agenda-uitnodiging met de Google Meet-link.</li>
+      <li><span class="n">02</span> Heb je al een website? Houd de link bij de hand, dan kijken we er samen naar.</li>
+      <li><span class="n">03</span> In een half uur bespreken we je plan. Geen verplichtingen.</li>
     </ul>
     <div class="actions">
       <a href="/portfolio" class="btn">Bekijk mijn werk</a>
@@ -80,21 +80,34 @@ footer a { color:rgba(255,255,255,.45); text-decoration:none; }
 
 <script src="/utm.js"></script>
 <script>
-  // Conversie registreren: een geboekte afspraak is je waardevolste conversie.
-  // Vuurt alleen echt als de tags na cookie-consent geladen zijn (typeof-guards).
+  // Conversie: de boekingspagina stuurt na een geslaagde boeking hierheen met ?bron=boeking.
+  // - Alleen met die parameter, en die halen we meteen uit de URL: herladen of de pagina
+  //   los openen telt dus niet.
+  // - GA en de pixel staan als type="text/plain" achter de cookiebanner en worden pas na
+  //   het laden (of na een "ja" op deze pagina) actief. Daarom wachten we tot gtag en fbq
+  //   bestaan, maximaal 60 seconden, en vuren we elk precies één keer. Geen toestemming:
+  //   er gaat niets weg.
   (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('bron') !== 'boeking') return;
+    q.delete('bron');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     var attr = (typeof getAttribution === 'function') ? getAttribution().string : 'direct/onbekend';
-    try {
-      // Markeer 'book_appointment' in GA4 als sleutelgebeurtenis en importeer 'm als
-      // Google Ads-conversie. (Aparte, hoogwaardigere conversie dan een formulier-lead.)
-      // gtag('event', ...) i.p.v. kale dataLayer.push: zonder GTM leest gtag.js dat formaat niet.
-      if (typeof gtag === 'function') gtag('event', 'book_appointment', { method: 'calcom', source: attr });
-    } catch (e) {}
-    try { if (typeof fbq === 'function') { fbq('track', 'Schedule'); fbq('track', 'Lead'); } } catch (e) {}
-
-    // ── Optioneel: directe Google Ads-conversie (i.p.v./naast de GA4-import) ──
-    // Vul je conversie-ID + label in en haal de // weg:
-    // try { if (typeof gtag === 'function') gtag('event', 'conversion', { send_to: 'AW-XXXXXXXXX/XXXXXXXXXXXXXXX' }); } catch (e) {}
+    var ga = false, meta = false, start = Date.now();
+    (function probeer() {
+      // cc-init.js maakt al vóór toestemming een gtag aan (Consent Mode); pas na de
+      // config-opdracht van de echte GA-tag is Analytics actief.
+      if (!ga && typeof gtag === 'function' && (window.dataLayer || []).some(function (a) { return a && a[0] === 'config'; })) {
+        ga = true;
+        // Markeer 'book_appointment' in GA4 als sleutelgebeurtenis en importeer hem eventueel als Google Ads-conversie.
+        try { gtag('event', 'book_appointment', { method: 'boekingspagina', source: attr }); } catch (e) {}
+      }
+      if (!meta && typeof fbq === 'function') {
+        meta = true;
+        try { fbq('track', 'Schedule'); fbq('track', 'Lead'); } catch (e) {}
+      }
+      if ((!ga || !meta) && Date.now() - start < 60000) setTimeout(probeer, 300);
+    })();
   })();
 </script>
 
