@@ -76,7 +76,7 @@ const slugVan = (p) => p.slug || String(p.id);
 function gridHtml(projecten, taal) {
   return projecten.map((p, i) => {
     const heeftPagina = woorden(p) >= MIN_WOORDEN;
-    const doel = heeftPagina ? `/werk/${slugVan(p)}` : `project.html?p=${encodeURIComponent(slugVan(p))}`;
+    const doel = heeftPagina ? `/werk/${slugVan(p)}` : `/project?p=${encodeURIComponent(slugVan(p))}`;
     const bg = p.img
       ? `background-image:url('${esc(p.img)}');background-size:cover;background-position:center top;`
       : `background:${esc(p.bg || 'linear-gradient(145deg,#111,#333)')};`;
