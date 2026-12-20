@@ -26,13 +26,13 @@ console.log(pages.length,'pages, links:',[...errors])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 try{
 const ctx=await browser.newContext({reducedMotion:'reduce'})
-let request
+let request, reply={ok:true}, status=200
 await ctx.route('**/*',async r=>{
  const url=new URL(r.request().url())
  if(url.origin!==base)return r.abort()
  if(url.pathname==='/api/lead'){
    request=r.request().postDataJSON()
-   return r.fulfill({json:{ok:true}})
+   return r.fulfill({status,json:reply})
  }
  if(r.request().method()!=='GET')return r.abort()
  const p=local(url)
@@ -66,9 +66,21 @@ await page.click('.prompt a')
 await page.fill('[name=person]','Test')
 await page.fill('[name=email]','test@example.org')
 await page.waitForTimeout(2600)
+assert.equal(await page.isVisible('[name=company]'),false)
+assert.equal(await page.locator('#intake .tag').count(),0)
+await page.fill('[name=message]','Keep this on retry')
+for(status of [502,200]){
+ await page.click('#brief button.pill')
+ await page.waitForFunction(()=>document.querySelector('.sendStatus')?.textContent.includes('Geen bevestiging'))
+ assert.equal(await page.inputValue('[name=message]'),'Keep this on retry')
+ assert.equal(await page.isEnabled('#brief button.pill'),true)
+}
+reply={ok:true,id:'mock-id'}
 await page.click('#brief button.pill')
-await page.waitForSelector('#brief[hidden]',{state:'attached'})
-assert(request.bericht.includes('bz events'))
+await page.waitForSelector('#brief button.pill',{state:'detached'})
+assert(request.bericht.includes('BZ Events'))
+assert.equal(request.company,'')
+assert.match(await page.innerText('#brief'),/Bedankt!/)
 for(const path of ['/en/contact','/contact']){
  await page.goto(base+path)
  for(let i=0;i<5;i++){
@@ -87,6 +99,37 @@ await page.fill('#find','ai citeerde')
 assert.equal(await page.locator('.post:visible').count(),1)
 assert.equal((await page.goto(base+'/missing/page')).status(),404)
 assert(await page.isVisible('.canvas404'))
+// Exercise the banner in a fresh mobile profile. The vendor normally skips headless clients.
+for(const [path,reject,settings,accept] of [['/','Alleen noodzakelijk','Cookie-instellingen','Alles accepteren'],['/en','Necessary only','Cookie settings','Accept all']]){
+ const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+ const tab=await mobile.newPage()
+ tab.setDefaultTimeout(4000)
+ const trackers=new Set()
+ await mobile.route('**/*',r=>{
+  const url=new URL(r.request().url())
+  if(url.origin!==base){
+   if(['www.googletagmanager.com','connect.facebook.net'].includes(url.hostname))trackers.add(url.hostname)
+   return r.abort()
+  }
+  if(url.pathname==='/cookieconsent/cc-init.js'){
+   return r.fulfill({contentType:'application/javascript',body:read(local(url),'utf8').replace('CookieConsent.run({','CookieConsent.run({hideFromBots:false,')})
+  }
+  const p=local(url)
+  return p?r.fulfill({path:p}):r.abort()
+ })
+ await tab.goto(base+path)
+ const productionTags=await tab.locator('script[data-category]').count()
+ await tab.getByRole('button',{name:reject,exact:true}).tap()
+ await tab.reload()
+ assert.equal(trackers.size,0)
+ await tab.getByRole('link',{name:settings,exact:true}).tap()
+ await tab.getByRole('button',{name:accept,exact:true}).first().tap()
+ await tab.waitForFunction(()=>window.CookieConsent.acceptedCategory('analytics')&&window.CookieConsent.acceptedCategory('ads'))
+ await tab.reload()
+ assert.equal(trackers.size,productionTags?2:0)
+ console.log(path,'consent choice persisted, intercepted tracker hosts:',trackers.size)
+ await mobile.close()
+}
 console.log([...errors])
 assert.equal(errors.size,0)
 }finally{await browser.close()}

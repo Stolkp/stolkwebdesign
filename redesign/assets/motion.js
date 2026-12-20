@@ -277,9 +277,10 @@ if(brief){
  ['Ik twijfel nog','Waar wil je over sparren?','De opbouw','Het ontwerp','De techniek']
  ]
  const q=new URLSearchParams(location.search),ref=q.get('project')
- const context=ref&&/^[a-z0-9-]{1,50}$/.test(ref)?'Inspiratie: '+ref.replaceAll('-',' '):msg.value.trim()
+ const projects=new Map(Object.entries(JSON.parse(brief.dataset.projects)))
+ const context=projects.has(ref)?tr('Inspiratie · ','Inspiration · ')+projects.get(ref):msg.value.trim()
  msg.value=''
- const fields=[...brief.children].slice(1)
+ const fields=[...brief.children].filter(el=>el!==host&&el!==brief.elements.company)
  const back=tr('Terug','Back'),skip=tr('Zelf een bericht schrijven','Write my own message')
  let answers=[]
  function render(step,focus=true){
@@ -292,7 +293,7 @@ if(brief){
    const el=add('button',label,cls);el.type='button';el.onclick=fn
   }
   if(context)add('div',context,'topic')
-  add('div','0'+(step+1)+' / 03','tag')
+  if(step!==2||answers.length)add('div','0'+(step+1)+' / 03','tag')
   const h=add('h2',[tr('Waar kan ik je mee helpen?','How can I help?'),choices[answers[0]]?.[1],tr('Jouw bericht','Your message')][step])
   h.tabIndex=-1
   if(step===0){
@@ -306,7 +307,7 @@ if(brief){
    if(answers.length)add('div',choices[answers[0]][0]+' · '+answers[1],'selection')
    msg.required=!answers.length&&!context
    msg.placeholder=msg.required?tr('Vertel kort over je idee','Tell me about your idea'):tr('Extra toelichting (optioneel)','Additional details (optional)')
-   btn(back,()=>render(answers.length?1:0))
+   btn(answers.length?back:tr('Help me met de vragen','Guide me through the questions'),()=>render(answers.length?1:0))
   }
   if(focus){h.focus({preventScroll:true});host.scrollIntoView({block:'start'})}
   readProgress()
@@ -316,7 +317,16 @@ if(brief){
  const submit=brief.querySelector('button.pill')
  const status=document.createElement('p')
  status.setAttribute('role','status')
- brief.after(status)
+ status.tabIndex=-1
+ status.hidden=true
+ status.className='sendStatus'
+ submit.after(status)
+ function notify(message){
+  status.hidden=false
+  status.textContent=message
+  status.focus({preventScroll:true})
+  status.scrollIntoView({block:'center'})
+ }
  brief.onsubmit=async e=>{
   e.preventDefault()
   const item=choices[answers[0]]
@@ -328,22 +338,25 @@ if(brief){
    bron:window.getAttribution?.()?.string||'direct/onbekend',
    elapsed_ms:elapsed,company:brief.elements.company.value
   }
-  if(!body.naam||!body.bericht){status.textContent=tr('Vul je naam en bericht in.','Please enter your name and message.');return}
-  if(elapsed<2500){status.textContent=tr('Controleer je gegevens en probeer het zo opnieuw.','Please check your details and retry in a moment.');return}
+  if(!body.naam||!body.bericht)return notify(tr('Vul je naam en bericht in.','Please enter your name and message.'))
+  if(elapsed<2500)return notify(tr('Probeer het over een paar seconden opnieuw.','Please try again in a few seconds.'))
+  if(elapsed>6*60*60*1000)return notify(tr('Je sessie is verlopen. Kopieer je bericht en vernieuw de pagina.','Your session expired. Copy your message and reload the page.'))
   if(submit.disabled)return
   submit.disabled=true
+  status.hidden=false
   status.textContent=tr('Versturen…','Sending…')
   try{
    const res=await fetch('/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    if(!res.ok)throw Error()
-   brief.hidden=true
-   status.textContent=tr('Bedankt! Je bericht is verstuurd. Ik neem contact met je op.','Thanks! Your message has been sent. I’ll be in touch.')
+   const result=await res.json()
+   if(result.ok!==true||!result.id)throw Error()
+   brief.replaceChildren(status)
+   notify(tr('Bedankt! Je bericht is verstuurd. Ik neem contact met je op.','Thanks! Your message has been sent. I’ll be in touch.'))
    try{window.fbq?.('track','Lead');window.gtag?.('event','generate_lead',{method:'contact_form'})}catch{}
   }catch{
-   status.textContent=tr('Versturen is niet gelukt. Probeer het opnieuw of mail info@stolkwebdesign.nl.','Could not send. Try again or email info@stolkwebdesign.nl.')
+   notify(tr('Geen bevestiging ontvangen. Je tekst staat er nog. Probeer het opnieuw of mail info@stolkwebdesign.nl.','No confirmation received. Your text is still here. Try again or email info@stolkwebdesign.nl.'))
    submit.disabled=false
   }
-  status.scrollIntoView({block:'center'})
  }
 }
 const dialog=document.querySelector('#waitlist-modal')

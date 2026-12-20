@@ -61,6 +61,7 @@ function modules($,src,en){
  $('#wl-submit').addClass('pill').text(en?'Join waitlist':'Op de wachtlijst')
 }
 function contact($,en){
+ $('#brief').attr('data-projects',JSON.stringify(Object.fromEntries(projects.map(x=>[x.slug,x.name]))))
  $('#brief input[name=person]').parent().after('<label>'+(en?'Email address':'E-mailadres')+'<input type="email" name="email" required autocomplete="email" maxlength="254"></label>')
  $('#brief').append('<input hidden tabindex="-1" aria-hidden="true" name="company" autocomplete="off">')
  $('#brief button').text(en?'Send message':'Verstuur bericht')
