@@ -1,0 +1,27 @@
+#aanpak{margin-top:76px}#aanpak [hidden]{display:none}
+.chapters{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:30px}
+.chapters button{border-top:2px solid #444;text-align:left;padding:17px 0;color:#aaa;font:14px Mono;transition:.3s}
+.chapters span{font:20px Space;color:#ccc;margin-left:10px}
+.chapters button:is(:hover,[aria-pressed=true]){color:#ff4848;border-color:var(--red)}
+.chapters [aria-pressed=true] span{font-weight:bold;color:white}
+.studio{display:grid;grid-template-columns:54% 1fr;align-items:center;gap:6%}
+.stage{container-type:inline-size;aspect-ratio:1.65;overflow:hidden;position:relative;background:radial-gradient(#393939 .8px,transparent 1px) 0 0/15px 15px #141414;border:1px solid #333}
+.sheet{position:absolute;inset:0;display:grid;place-items:center;animation:draw-in .55s both}
+.sheet svg{width:100%;height:100%}.sheet:last-child{background:#0a0a0a}
+.paper{background:#f7f5ef;color:#111;transform:rotate(-4deg);padding:4cqw;width:72%;font:2.2cqw Mono;box-shadow:1.7cqw 1.7cqw var(--red)}
+.paper strong{display:block;font:5.7cqw/1 Archivo;letter-spacing:-.06em;margin:3cqw 0}
+.paper div{border-bottom:1px solid #aaa;padding:1cqw 0}
+.cursor{animation:mark 1.3s ease both}
+.device{box-sizing:border-box;width:32%;height:43cqw;margin-bottom:5cqw;background:#23101d;border:2px solid #eee;padding:3cqw;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:2cqw;animation:resize-demo 4s ease both}
+.device div{background:#ea408a;width:5cqw;height:1cqw}
+.device strong{font:4.5cqw Space;color:white;letter-spacing:-.06em}
+.device i{height:.6cqw;width:85%;background:#c2b4bc}.device i+i{width:64%}
+.device span{font:1.7cqw Space;background:#c90962;color:white;padding:1cqw 2cqw}
+.sizes{position:absolute;bottom:2cqw;font:2.3cqw Mono}
+.explain h3{margin:0 0 16px;font:clamp(28px,3vw,54px)/1 Archivo;letter-spacing:-.05em}
+.explain p{color:#ccc;font-size:clamp(17px,1.35vw,22px);max-width:38em}
+.explain .pill{margin-top:24px;min-height:48px}
+@keyframes mark{from{transform:translate(150px,-150px)}}
+@keyframes resize-demo{0%,20%{width:78%}50%,65%{width:52%}100%{width:32%}}
+@keyframes draw-in{from{opacity:0;transform:translateY(12px) scale(.93)}}
+@media(max-width:800px){.studio{grid-template-columns:100%;gap:24px}.chapters{margin-bottom:12px}.chapters button{font-size:11px;padding:12px 0}.chapters span{display:block;margin:4px 0 0;font-size:15px}.explain p{font-size:16px}.explain h3{font-size:26px;margin-bottom:10px}.explain .pill{margin-top:16px}#aanpak .row{padding-block:20px}.paper{width:82%;font-size:2.65cqw}}

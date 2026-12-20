@@ -1,0 +1,34 @@
+html{scroll-padding-top:90px}
+header{position:sticky;top:0;z-index:10;background:#0a0a0a;width:100%;max-width:none;height:82px;padding-inline:max(5.5%,(100% - 1550px)/2);gap:20px}
+header .pill{margin:0;padding:15px 20px;white-space:nowrap}
+header nav{display:flex;gap:clamp(18px,2.4vw,48px);font:500 14px Space;letter-spacing:0;text-transform:none;color:#eee}
+nav a{display:flex;align-items:center;min-height:48px;position:relative}
+nav a:after{content:'';position:absolute;bottom:2px;left:0;right:0;height:2px;background:var(--red);transform:scaleX(0);transform-origin:left;transition:transform .22s}
+nav a:hover:after,nav a[aria-current]:after{transform:scaleX(1)}
+nav a:hover,nav a[aria-current]{color:white}
+nav small,.short,.extra{display:none}
+:focus-visible{outline:2px solid white;outline-offset:4px}
+#tarieven{margin:70px 0}
+#tarieven article{border-top:1px solid #393939;display:flex;align-items:center;justify-content:space-between;padding:18px 0;gap:10px}
+#tarieven article span{font:14px Mono;text-align:right}
+.more{margin-top:42px;display:flex;gap:24px;flex-wrap:wrap;font:13px Mono;text-transform:uppercase}
+.more a:hover{text-decoration:underline}
+@media(max-width:900px){
+html{scroll-padding-top:72px}
+header{height:66px;gap:12px;padding-inline:4%}
+header .pill{margin-left:auto;padding:0 12px;min-height:44px;font-size:11px}
+.short{display:inline}.long{display:none}
+#menu{display:block;min-width:52px;min-height:44px;padding:0;font:13px Mono;color:white}
+.brand{font-size:clamp(12px,4vw,18px)}
+header nav{display:none}
+html.expanded{overflow:hidden}
+header nav.open{position:absolute;top:100%;inset-inline:0;display:flex;align-items:stretch;justify-content:flex-start;flex-direction:column;background:#0a0a0a;width:100%;height:calc(100vh - 66px);height:calc(100dvh - 66px);padding:16px 5% max(30px,env(safe-area-inset-bottom));overflow-y:auto;gap:0;animation:none}
+nav.open a{animation:enter .22s both;min-height:clamp(64px,10dvh,92px);border-bottom:1px solid #363636;font:clamp(23px,6.6vw,42px) Archivo;text-transform:uppercase;letter-spacing:-.04em;gap:22px;flex:none}
+nav.open small{display:block;color:var(--red);font:12px Mono;letter-spacing:0}
+nav.open .extra{display:flex;font:14px Space;letter-spacing:0;min-height:52px;text-transform:none;color:#ccc}
+nav.open a[aria-current]{color:var(--red)}nav.open a:after{display:none}
+#tarieven article span{font-size:12px}#tarieven article p{font-size:16px}
+}
+@media(max-width:360px){header{gap:5px}header .pill{padding:0 7px;font-size:10px}.brand{font-size:11.5px}}
+footer .more a{font:13px Mono;letter-spacing:0;padding-block:12px}
+@media(max-width:900px){#menu{order:3}header .pill{order:2}}
