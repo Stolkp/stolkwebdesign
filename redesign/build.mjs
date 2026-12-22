@@ -1,3 +1,4 @@
+import {wireframe} from './wireframes.mjs'
 // Final rendering pass. Never overwrite CMS inputs or the upstream generators.
 import {load} from 'cheerio'
 import {readFileSync as read, writeFileSync as write,existsSync as exists,rmSync,cpSync,readdirSync,mkdirSync} from 'node:fs'
@@ -124,6 +125,10 @@ for(const p of pages){
    $('.caseRows section').last().find('p').text(sections.last().text())
   }
  }
+ $('#werk .grid .project').each((i,x)=>{
+  const box=$(x).find('.viewport')
+  $(x).append(wireframe(box.attr('data-key')))
+ })
  if($('.grid .project').length&&projects.length){
   const grid=$('.grid .project').first().parent()
   for(const proj of projects){

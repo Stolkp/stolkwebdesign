@@ -75,7 +75,14 @@ new IntersectionObserver(([entry],observer)=>{
    const positions=Array.from(pending,([link,item])=>[link,item,link.getBoundingClientRect().top])
    for(const [link,item,top] of positions){
      const offset=!narrow && item.index%2 ? .045 : 0
-     const target=Math.min(1,Math.max(0,(.86-offset-top/h)/(narrow ? .41 : .37)))
+     const visible=top<h*(.72-offset)&&top+item.box.offsetHeight>0
+     if(!link.hidden&&visible){
+       item.start??=performance.now()+220
+       item.goal=1
+     }
+     const elapsed=item.start===undefined?0:Math.max(0,(performance.now()-item.start)/1050)
+     const target=Math.min(item.goal||0,elapsed)
+     if(!link.hidden&&target<item.goal)schedule()
      if(link.hidden||target<=item.progress)continue
      item.progress=target
      if(target>=1){reveal(link);continue}
@@ -88,11 +95,15 @@ new IntersectionObserver(([entry],observer)=>{
  function schedule(){if(!frame&&pending.size)frame=requestAnimationFrame(update)}
  if(!reduce.matches){
    document.querySelectorAll('#werk .grid > .project').forEach((link,index)=>{
-     const box=link.querySelector('.poster'),copy=box.querySelector('.viewport').cloneNode(true)
-     copy.alt='';copy.setAttribute('aria-hidden','true');copy.className='viewport proof'
+     const sketch=link.querySelector('template.sketch')
+     if(!sketch)return
+     const box=link.querySelector('.poster'),copy=document.createElement('span')
+     copy.append(sketch.content.cloneNode(true))
+     copy.setAttribute('aria-hidden','true');copy.className='viewport proof'
      const screen=document.createElement('span');screen.className='screen';screen.append(copy);box.append(screen);box.classList.add('scanning')
      pending.set(link,{index,box,copy:screen,progress:-1})
      link.addEventListener('focusin',()=>reveal(link),{once:true})
+     link.addEventListener('click',()=>reveal(link),{once:true})
    })
    update()
    addEventListener('scroll',schedule,{passive:true})
