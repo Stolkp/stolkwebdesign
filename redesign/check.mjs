@@ -10,6 +10,7 @@ function local(url){
 }
 const pages=readdirSync('dist',{recursive:true}).filter(x=>x.endsWith('.html')&&read('dist/'+x,'utf8').includes('/design/motion.js'))
 const paths=pages.map(x=>'/'+x.replace(/(index)?\.html$/,''))
+paths.push('/website-laten-maken')
 const errors=new Set()
 for(const path of paths){
  const $=load(read(local(base+path)))
@@ -22,16 +23,18 @@ for(const path of paths){
   else if(u.hash&&!read(p,'utf8').includes('id="'+decodeURIComponent(u.hash.slice(1))+'"'))errors.add(path+' -> '+u.pathname+u.hash)
  })
 }
-console.log(pages.length,'pages, links:',[...errors])
+console.log(paths.length,'pages, links:',[...errors])
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 try{
 const ctx=await browser.newContext({reducedMotion:'reduce'})
 let request, reply={ok:true}, status=200
+const leadRequests=[]
 await ctx.route('**/*',async r=>{
  const url=new URL(r.request().url())
  if(url.origin!==base)return r.abort()
  if(url.pathname==='/api/lead'){
    request=r.request().postDataJSON()
+   leadRequests.push(request)
    return r.fulfill({status,json:reply})
  }
  if(r.request().method()!=='GET')return r.abort()
@@ -81,6 +84,56 @@ await page.waitForSelector('#brief button.pill',{state:'detached'})
 assert(request.bericht.includes('BZ Events'))
 assert.equal(request.company,'')
 assert.match(await page.innerText('#brief'),/Bedankt!/)
+// The campaign page has a separate acquisition path. All requests and
+// conversion events below are intercepted; no real lead or analytics event is sent.
+await page.goto(base+'/website-laten-maken?utm_source=qa&utm_medium=test&utm_campaign=mockup')
+await page.evaluate(()=>{
+ window.qaEvents=[]
+ window.gtag=(...args)=>window.qaEvents.push(args)
+ window.fbq=(...args)=>window.qaEvents.push(args)
+})
+const startCount=leadRequests.length
+await page.click('.nav-cta')
+assert.equal(new URL(page.url()).hash,'#aanvraag')
+await page.fill('#lp-voornaam','Test Mockup')
+await page.fill('#lp-email','mockup@example.org')
+await page.fill('#lp-site','https://example.org')
+await page.selectOption('#lp-budget','200-400')
+await page.waitForTimeout(2600)
+await page.click('#lp-btn')
+await page.waitForSelector('#lp-step2')
+assert.equal(leadRequests.length,startCount+1)
+assert.equal(request.email,'mockup@example.org')
+assert.match(request.bericht,/gratis mockup/)
+assert.match(request.bericht,/200-400/)
+assert.equal(request.bron,'qa / test / mockup')
+assert.equal(request.company,'')
+assert.deepEqual(await page.evaluate(()=>window.qaEvents),[
+ ['track','Lead'],['event','generate_lead',{method:'landing_mockup'}]
+])
+await page.fill('#s2-bedrijf','Testbedrijf')
+await page.locator('#s2-chips .chip').first().click()
+await page.click('#s2-btn')
+await page.waitForSelector('#lp-success')
+assert.equal(leadRequests.length,startCount+2)
+assert.equal(request.mode,'details')
+assert.equal(request.id,'mock-id')
+assert.equal(request.bedrijf,'Testbedrijf')
+assert.match(request.uitstraling,/minimalistisch/)
+assert.deepEqual(await page.evaluate(()=>window.qaEvents.at(-1)),['event','lead_details',{method:'landing_mockup'}])
+// Optional second step can also be skipped without another request.
+await page.goto(base+'/website-laten-maken')
+await page.fill('#lp-voornaam','Test Skip')
+await page.fill('#lp-email','skip@example.org')
+await page.selectOption('#lp-budget','weet ik nog niet')
+await page.waitForTimeout(2600)
+await page.click('#lp-btn')
+await page.waitForSelector('#lp-step2')
+await page.click('#s2-skip')
+await page.waitForSelector('#lp-success')
+assert.equal(leadRequests.length,startCount+3)
+console.log('Campaign mockup request, attribution, optional details, skip and conversion events passed with mocked transport.')
+
 for(const path of ['/en/contact','/contact']){
  await page.goto(base+path)
  for(let i=0;i<5;i++){

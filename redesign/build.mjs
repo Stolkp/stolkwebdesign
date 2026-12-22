@@ -9,6 +9,7 @@ const origin='https://www.stolkwebdesign.nl'
 const preview=process.env.VERCEL_ENV!=='production'
 const file=p=>'redesign/pages/'+p+'.html'
 const old=p=>'site/'+p+'.html'
+const campaign='website-laten-maken'
 const pages=readdirSync('redesign/pages',{recursive:true}).filter(x=>x.endsWith('.html')).map(x=>x.slice(0,-5))
 const home=load(get(old('index')))
 const prices=Object.fromEntries(JSON.parse(get('content/prijzen.json')).rijen.map(x=>[x.sleutel,x.bedrag]))
@@ -28,7 +29,7 @@ const blog=exists(old('blog/index'))?load(get(old('blog/index'))):null
 const posts=blog?blog('.post-card').map((i,x)=>({path:blog(x).attr('href').slice(1),title:blog(x).find('h2').text(),date:blog(x).find('.post-card-date').text()})).get():[]
 if(!blog&&process.env.VERCEL)throw Error('Missing published blog output. Check preview Supabase settings.')
 if(!blog)console.warn('No blog source locally. Run build-blog.js with the public Supabase configuration.')
-pages.push('en/privacy','en/terms',...posts.map(x=>x.path))
+pages.push(campaign,'en/privacy','en/terms',...posts.map(x=>x.path))
 const legal={'en/privacy':'Privacy policy','en/terms':'Terms and conditions',privacybeleid:'Privacybeleid','algemene-voorwaarden':'Algemene voorwaarden'}
 const portfolio=load(get(old('portfolio')))
 const projects=portfolio('.port-card').map((i,x)=>{
@@ -88,6 +89,18 @@ function articles($,p,src){
  }
 }
 for(const p of pages){
+ // Keep the existing ad landing page, including its distinct mockup funnel,
+ // attribution, qualification and optional lead-enrichment step. Production
+ // receives the generated source unchanged; preview never loads ad trackers.
+ if(p===campaign){
+  if(preview){
+   const landing=load(get(old(p)))
+   landing('script[data-category],meta[name=robots]').remove()
+   landing('head').append('<meta name="robots" content="noindex,nofollow">')
+   write(output(p),landing.html())
+  }
+  continue
+ }
  const en=p.startsWith('en/'),isPost=p.startsWith('blog/')&&p!=='blog/index'
  const src=exists(old(p))?load(get(old(p))):null
  const $=load(template(isPost?'redesign/post.html':file(exists(file(p))?p:'en/over')))
@@ -117,7 +130,7 @@ for(const p of pages){
    $('meta[name=description]').attr('content',src('meta[name=description]').attr('content')||$('h1').text())
   }
  }
- if(['index','en/index','diensten','tarieven','website-laten-maken'].includes(p))setPrices($,en)
+ if(['index','en/index','diensten','tarieven'].includes(p))setPrices($,en)
  if(/(^|\/)modules$/.test(p))modules($,src,en)
  if(/(^|\/)contact$/.test(p))contact($,en)
  if(p.startsWith('werk/')&&src){
@@ -168,6 +181,7 @@ for(const p of pages){
  $('#nextStep+a').attr('href','/plan-gesprek')
  $('meta[name=robots]').remove()
  if(preview||p==='404')$('head').append('<meta name="robots" content="noindex,nofollow">')
+ else if(legal[p])$('head').append('<meta name="robots" content="noindex,follow">')
  $('link[rel=canonical]').attr('href',url)
  $('meta[property="og:title"]').attr('content',$('title').text())
  $('meta[property="og:description"]').attr('content',$('meta[name=description]').attr('content'))
@@ -196,7 +210,7 @@ for(const p of pages){
 let sitemap=get('site/sitemap.xml')
 for(const p of pages){
  const loc=origin+route(p)
- if(p!=='404'&&!sitemap.includes('<loc>'+loc+'</loc>')&&!sitemap.includes('<loc>'+loc.replace(/\/$/,'')+'/</loc>'))
+ if(p!=='404'&&!legal[p]&&!sitemap.includes('<loc>'+loc+'</loc>')&&!sitemap.includes('<loc>'+loc.replace(/\/$/,'')+'/</loc>'))
   sitemap=sitemap.replace('</urlset>','  <url><loc>'+loc+'</loc></url>\n</urlset>')
 }
 write('dist/sitemap.xml',sitemap)
