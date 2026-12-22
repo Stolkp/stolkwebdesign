@@ -15,3 +15,9 @@ Run npm ci and npm run build from the repository root. Deployment output is dist
 Run npx playwright install chromium then npm run check:redesign. Set CHROMIUM_PATH for a locally installed executable. The tests route requests to generated files, block external requests and mock the lead response. They check link targets, five viewport widths, the menu, project controls, intake, waitlist selection and blog filtering. This does not test live delivery, analytics, actual hosting status codes or touch hardware.
 
 Before release verify the deployment has dist as output, check an unknown nested URL returns 404, audit consent, compare prices and project annotations, test an approved staging lead and review the mobile layout on iOS. Merge only after approval. Revert the branch changes to restore the previous pipeline.
+
+## Release checks
+
+Build with VERCEL_ENV=production locally to include production metadata. Run node redesign/check-seo.mjs with the same environment for sitemap, indexability, schema syntax and language pairs. Run node redesign/check-api.mjs separately for the real handlers with mocked transport. No outgoing email or data writes are needed. Real delivery and dashboard visibility require a separate controlled test.
+
+When updating a desktop screenshot, also export a 704 × 440 WebP with the same crop and the -704 suffix. Update bz-events-hero.webp when changing the comparison artwork. The WOFF2 fonts are compressed copies of the TTF sources. Shared styles are bundled at build time.

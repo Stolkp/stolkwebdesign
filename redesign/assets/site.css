@@ -174,3 +174,8 @@ footer :focus-visible{outline:2px solid white;outline-offset:3px}
 .faq h2{font-size:clamp(26px,4vw,48px);margin-bottom:28px}
 .faq-body{font:18px/1.6 Space;max-width:64ch;padding-bottom:24px}
 #modules-teaser{display:inline-block;margin-top:24px}
+#gdpr-form label{font:14px Space!important;letter-spacing:0!important;color:#ddd!important;text-transform:none!important}
+#gdpr-form :is(input,textarea,select){font:16px Space!important;border-color:#777!important}
+#gdpr-msg-error{color:#ff8585!important}
+:focus-visible{outline:3px solid white;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}::view-transition-new(root),::view-transition-old(root){animation:none!important}}

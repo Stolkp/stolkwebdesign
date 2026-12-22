@@ -1,3 +1,4 @@
+import {optimise} from './optimise.mjs'
 import {wireframe} from './wireframes.mjs'
 // Final rendering pass. Never overwrite CMS inputs or the upstream generators.
 import {load} from 'cheerio'
@@ -19,6 +20,7 @@ const output=p=>'dist/'+p+'.html'
 rmSync('dist',{recursive:true,force:true})
 cpSync('site','dist',{recursive:true})
 cpSync('redesign/assets','dist/design',{recursive:true})
+write('dist/design/style.css',['base','nav','portfolio','process','peter','site'].map(name=>get('redesign/assets/'+name+'.css')).join('\n'))
 function template(path){
  return get(path).replace(/<!--partial:([a-z-]+)-->/g,(_,name)=>get('redesign/shared/'+name+'.html'))
 }
@@ -150,7 +152,7 @@ for(const p of pages){
   $('#footer .invitation').attr('id','contact')
   $('#diensten').append('<a class="link" id="modules-teaser" href="/modules">Ontdek de extra modules</a>')
  }
- if(p==='contact'){
+ if((p==='contact'||p==='modules')&&src('.faq-list').length){
   $('main').append('<section class="faq"><h2>Veelgestelde vragen</h2>'+src('.faq-list').html()+'</section>')
   $('.faq-toggle').remove()
  }
@@ -187,6 +189,7 @@ for(const p of pages){
   if(!en)$('body').append('<script defer src="/content-loader.js"></script>')
  }
  if(src&&src('script[src$="chat.js"]').length)$('body').append('<script defer src="/chat.js"></script>')
+ optimise($,p,url,en)
  mkdirSync(dirname(output(p)),{recursive:true})
  write(output(p),$.html())
 }

@@ -3,14 +3,14 @@
 @media(max-width:800px){header{height:74px}.brand{font-size:34px}.brand small{font-size:11px}nav{display:none}nav.open{display:grid;position:absolute;top:100%;background:#f8f7f2;width:100%;padding:32px 0;box-shadow:0 12px 10px -12px #0004}#menu{display:block;font-size:24px;padding-right:0}header .pill{margin-left:auto;margin-right:12px;font-size:13px;gap:8px;padding:13px}.hero{display:block;padding:40px 0 0}h1{font-size:20.3vw;margin:21px 0 22px}.art{position:relative;width:110%;right:5%;height:88vw;max-height:520px}.controls{bottom:4%;right:5%}.controls span{display:none}.actions{gap:18px;font-size:15px;margin-top:20px}.tag{font-size:10px}.grid{grid-template-columns:1fr;gap:32px;margin-bottom:70px}.poster{font-size:16vw}.row{flex-wrap:wrap;gap:16px;padding:26px 0}.row .link{font-size:14px}#peter{padding:60px 0}footer{padding:50px 5.5%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-@font-face{font-family:Archivo;src:url(archivo.ttf)}
-@font-face{font-family:Mono;src:url(mono.ttf)}
-@font-face{font-family:Space;src:url(space.ttf)}
-@font-face{font-family:Space;font-weight:700;src:url(bold.ttf)}
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Mono;src:url(mono.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Space;src:url(space.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Space;font-weight:700;src:url(bold.woff2) format("woff2");font-display:swap}
 html{--red:#EA2525}body{background:#0a0a0a;color:white;font-family:Space}
 .brand{display:inline-block;font:18px Archivo;letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap}.brand span{color:var(--red)}
 header,.row,details{border-color:#393939}nav,.tag,.controls,.grid small,.link{font:11px Mono;text-transform:uppercase;letter-spacing:.045em}
-nav{gap:2vw;color:#ddd}.pill{border-radius:0;background:var(--red);font:13px Archivo;text-transform:uppercase;letter-spacing:-.02em}.pill:hover{background:white;color:black;box-shadow:5px 5px var(--red)}
+nav{gap:2vw;color:#ddd}.pill{border-radius:0;background:#d51c20;font:13px Archivo;text-transform:uppercase;letter-spacing:-.02em}.pill:hover{background:white;color:black;box-shadow:5px 5px var(--red)}
 h1,h2,.grid p,footer a{font-family:Archivo;text-transform:uppercase;letter-spacing:-.055em;font-weight:400}
 h1{font-size:min(8.35vw,145px);line-height:.92}h2{font-size:clamp(34px,4.4vw,70px)}.tag i{border-radius:0}.controls{color:#ddd}.controls button{border-color:#555}.controls button:hover{color:black}
 .grid{gap:44px 28px}.poster{position:relative;overflow:hidden;aspect-ratio:1.6;border:1px solid #444;transition:.35s}
